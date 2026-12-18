@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e15">
+<title>파티 아레나 · 호스트</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/common.css">
+<link rel="stylesheet" href="/css/host.css">
+</head>
+<body class="host">
+<div id="boot" class="boot">
+  <div class="boot-card">
+    <div class="boot-emoji" id="bootEmoji">🎉</div>
+    <h1>파티 아레나</h1>
+    <p id="bootMsg">서버에 연결하는 중…</p>
+    <a id="bootBtn" class="btn primary hidden" href="/">새 방으로 시작하기</a>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <main class="lobby" id="lobbyView">
+    <aside class="join-panel card">
+      <button class="qr" id="qrBtn" title="QR 크게 보기" style="border:0;padding:11px;cursor:zoom-in">
+        <img id="qrImg" alt="참가 QR 코드">
+      </button>
+      <div class="code" id="codeBig">····</div>
+      <p class="dim center small">휴대폰 카메라로 QR을 찍거나<br><span class="join-url" id="joinUrlTxt"></span> 에서 코드 입력</p>
+      <div id="playerChips" class="chips"></div>
+
+      <div class="set-box">
+        <div class="set-title">⚙️ 설정</div>
+        <div class="seg" id="modeBtns">
+          <button data-mode="team" class="host-only"><b>👔 팀전</b><small id="teamModeNote"></small></button>
+          <button data-mode="solo" class="host-only"><b>🙋 개인전</b><small>각자 기록 · 개인 순위</small></button>
+        </div>
+        <div class="tools host-only">
+          <button class="btn sm" id="btnTeamNames">✏️ 팀 이름</button>
+          <button class="btn sm" id="btnReset">🔄 점수 초기화</button>
+        </div>
+        <div class="mirror-box">
+          <div class="mirror-title">🖥️ 다른 화면에서 같이 보기 <span id="mirrorCnt"></span></div>
+          <input id="mirrorUrl" class="mono" readonly>
+          <div class="tools">
+            <button class="btn sm primary" id="btnMirrorCopy">📋 주소 복사</button>
+            <button class="btn sm" id="btnMirrorShare">📤 공유</button>
+          </div>
+        </div>
+        <div class="status-row">
+          <button class="btn sm" id="btnFull">⛶ 전체화면</button>
+          <button class="btn sm" id="btnSound">🔊 소리</button>
+          <div id="statusDot" class="status"><i></i><span id="statusTxt">연결 중…</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="main-panel">
+      <header class="hero">
+        <div>
+          <h1>🎉 파티 아레나</h1>
+          <p class="dim">게임을 고르면 모두의 휴대폰이 그 게임의 컨트롤러로 바뀌어요!</p>
+        </div>
+        <span id="mirrorBadge" class="badge hidden">🖥️ 관전 화면</span>
+      </header>
+
+      <div id="scoreboard"></div>
+
+      <details id="logBox" class="log-box">
+        <summary>📜 경기 기록 <span id="logCount" class="dim"></span></summary>
+        <ol id="logList"></ol>
+      </details>
+
+      <div class="section-head">
+        <h2>🎮 게임 고르기</h2>
+        <span class="dim small" id="onlineNote"></span>
+      </div>
+      <div id="gameGrid" class="games"></div>
+    </section>
+  </main>
+
+  <section id="gameView" class="game-view hidden">
+    <header class="gv-bar">
+      <div class="gv-title"><span id="gvEmoji"></span><span id="gvName"></span><span id="gvBadges" class="badges"></span></div>
+      <div class="gv-meta" id="gvMeta"></div>
+      <div class="gv-actions">
+        <button class="btn primary host-only" id="gvReplay">🔁 한 판 더</button>
+        <button class="btn ghost host-only" id="gvClose">✕ 로비로</button>
+      </div>
+    </header>
+    <div id="gvBody" class="gv-body"></div>
+  </section>
+</div>
+
+<!-- 게임 인원 선택 -->
+<div class="modal" id="countModal">
+  <div class="box">
+    <h2 class="host-pick-title" id="mTitle"></h2>
+    <div class="pick-seg" id="mPractice">
+      <button data-p="0" class="on">🏆 본게임<small>점수판 · 기록에 반영</small></button>
+      <button data-p="1">🏋️ 연습<small>점수에 반영되지 않음</small></button>
+    </div>
+    <p class="dim center small" id="mModeNote"></p>
+    <p class="dim center small">몇 명이 할까요? <span id="mOnline"></span></p>
+    <div class="host-counts" id="mCounts"></div>
+    <p class="pick-note" id="mNote"></p>
+    <button class="btn ghost host-only" id="mCancel">취소</button>
+  </div>
+</div>
+
+<!-- 팀 이름 -->
+<div class="modal" id="teamModal">
+  <div class="box">
+    <h2>✏️ 팀 이름 설정</h2>
+    <label class="lbl" for="tn0" style="color:#7fb0ff">🔵 첫 번째 팀 (파랑)</label>
+    <input id="tn0" type="text" maxlength="12" autocomplete="off">
+    <label class="lbl" for="tn1" style="color:#ff8a9a">🔴 두 번째 팀 (빨강)</label>
+    <input id="tn1" type="text" maxlength="12" autocomplete="off">
+    <p class="dim small center">바꾸면 접속한 모든 휴대폰에도 바로 반영돼요. 점수는 그대로예요.</p>
+    <div class="row2">
+      <button class="btn ghost" data-close>취소</button>
+      <button class="btn primary" id="teamSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 점수 초기화 -->
+<div class="modal" id="resetModal">
+  <div class="box">
+    <h2>🔄 점수 초기화</h2>
+    <p class="dim center" id="resetNow"></p>
+    <label class="chk"><input type="checkbox" id="rsDrinks" checked> 🍺 벌칙 카운트도 초기화 (팀 · 개인)</label>
+    <label class="chk"><input type="checkbox" id="rsLog" checked> 📜 경기 기록도 지우기</label>
+    <p class="dim small center">팀 이름과 접속한 사람, 진행 중인 게임은 그대로 유지돼요.</p>
+    <div class="row2">
+      <button class="btn ghost" data-close>취소</button>
+      <button class="btn danger" id="resetGo">초기화</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR 크게 보기 -->
+<div class="modal" id="qrModal">
+  <div class="box" style="align-items:center">
+    <h2>📱 휴대폰으로 참가하기</h2>
+    <div class="qr-big"><img id="qrBigImg" alt="참가 QR 코드"></div>
+    <div class="code" id="qrModalCode" style="font-size:46px">····</div>
+    <p class="dim center small" id="qrModalUrl"></p>
+    <button class="btn ghost" data-close>닫기</button>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+
+<script src="/js/common.js"></script>
+<script src="/js/games-host.js"></script>
+<script src="/js/host.js"></script>
+</body>
+</html>

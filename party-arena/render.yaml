@@ -1,0 +1,38 @@
+# ===========================================================================
+# 파티 아레나 · Render Blueprint (Infrastructure as Code)
+#
+# 사용법:
+#   1) 이 폴더를 GitHub 저장소에 올립니다.
+#   2) Render 대시보드 → New → Blueprint → 저장소 선택 → Apply
+#   → 아래 설정으로 무료 웹 서비스가 자동 생성됩니다.
+#
+# 참고:
+#   - Render 가 PORT 환경 변수를 자동으로 주입하며, server.py 가 그 값을 그대로 사용합니다.
+#     (따라서 PORT 는 여기서 지정하지 않습니다)
+#   - HTTPS 로 접속하면 프론트엔드가 자동으로 wss:// 로 연결합니다.
+#   - 무료 플랜은 15분 동안 아무도 접속하지 않으면 슬립 상태가 됩니다.
+#     슬립하면 서버 메모리의 방·점수가 사라지므로, 파티 시작 1~2분 전에
+#     호스트 페이지를 한 번 열어 깨워 두세요. (파티 중에는 접속이 유지되어 잠들지 않음)
+# ===========================================================================
+services:
+  - type: web
+    name: party-arena
+    runtime: python
+    plan: free
+    # 한국에서 가까운 리전. 원하지 않으면 이 줄을 지우거나 oregon / ohio / virginia / frankfurt 로 변경하세요.
+    region: singapore
+
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -X utf8 server.py
+
+    # Render 가 이 주소로 서버 상태를 확인합니다. (server.py 의 /api/health)
+    healthCheckPath: /api/health
+    autoDeploy: true
+
+    envVars:
+      # requirements.txt 의 websockets>=13, segno>=1.6 은 Python 3.10+ 에서 동작합니다.
+      - key: PYTHON_VERSION
+        value: "3.13.0"
+      # 로그를 버퍼링하지 않고 바로 Render 로그에 표시
+      - key: PYTHONUNBUFFERED
+        value: "1"

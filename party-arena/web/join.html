@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>파티 아레나 · 컨트롤러</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/common.css">
+<link rel="stylesheet" href="/css/join.css">
+</head>
+<body class="ctl">
+<div id="app">
+  <!-- 1) 입장 -->
+  <section id="viewEntry" class="view entry">
+    <div class="brand">
+      <span class="brand-emoji">🎉</span>
+      <h1>파티 아레나</h1>
+      <p class="dim">큰 화면에 보이는 4자리 코드를 입력하세요</p>
+    </div>
+    <div class="card entry-card">
+      <label class="lbl" for="inCode">방 코드</label>
+      <input id="inCode" class="inp code-inp" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000">
+      <label class="lbl" for="inName">내 이름 / 닉네임</label>
+      <input id="inName" class="inp" maxlength="10" autocomplete="off" placeholder="예: 민수">
+      <p id="entryErr" class="err"></p>
+      <button id="btnJoin" class="btn big primary block">참가하기 🚀</button>
+    </div>
+    <p class="dim center small">QR을 찍었다면 코드가 자동으로 채워져요</p>
+  </section>
+
+  <!-- 2) 대기 -->
+  <section id="viewWait" class="view wait hidden">
+    <div class="wait-head">
+      <span class="ok-badge">✅ 접속 완료!</span>
+      <h2 id="waitName"></h2>
+      <p class="dim">방 코드 <b id="waitCode"></b></p>
+    </div>
+    <div class="card wait-card">
+      <div id="teamPick">
+        <div class="lbl" style="text-align:center">내 팀을 골라 주세요</div>
+        <div class="seg team-seg" id="teamSeg">
+          <button data-team="0" class="t0">🔵 <b id="tn0">블루</b></button>
+          <button data-team="1" class="t1">🔴 <b id="tn1">레드</b></button>
+        </div>
+      </div>
+      <div id="soloNote" class="solo-note hidden">🙋 개인전 — 팀 없이 각자 기록돼요</div>
+      <div class="wait-anim"><div class="pulse-ring">🎮</div></div>
+      <h3>호스트가 게임을 고르면<br>여기가 컨트롤러로 바뀌어요!</h3>
+      <p class="dim small">큰 화면을 보고 기다려 주세요</p>
+      <div class="wait-foot">
+        <span id="waitCount" class="dim"></span>
+        <button id="btnLeave" class="btn tiny ghost">나가기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3) 게임 컨트롤러 -->
+  <section id="viewGame" class="view game hidden">
+    <header class="ctl-head">
+      <div class="ctl-title"><span id="ctlEmoji"></span><span id="ctlName"></span></div>
+      <div class="ctl-badges" id="ctlBadges"></div>
+    </header>
+    <div id="ctlBody" class="ctl-body"></div>
+  </section>
+</div>
+
+<div id="connBanner" class="conn-banner hidden">📡 연결이 끊겼어요 — 다시 연결하는 중…</div>
+<div id="toasts" class="toasts"></div>
+
+<script src="/js/common.js"></script>
+<script src="/js/games-join.js"></script>
+<script src="/js/join.js"></script>
+</body>
+</html>
