@@ -22,6 +22,7 @@ from websockets.asyncio.client import connect
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from party.room import Room  # noqa: E402
+from party.games.wordchain import FIRST_WORDS  # noqa: E402
 
 BASE = os.environ.get("PA_URL", "http://localhost:8080").rstrip("/")
 WS_URL = BASE.replace("http://", "ws://").replace("https://", "wss://") + "/ws"
@@ -326,6 +327,78 @@ async def run():
     await host.send({"t": "close_game"})
     await wait_until(lambda: host.game() is None, 3, "ox closed")
     print("  [ok] ox: answer hidden, changeable, synced")
+
+    # ---------------- 끝말잇기: AI 첫 단어 → 오답 거부 → 정답 릴레이 → 이탈 시 탈락/우승 ----------------
+    await host.send({"t": "start_game", "game": "wordchain", "n": 3, "practice": True})
+    await wait_until(lambda: host.game() and host.game()["g"] == "wordchain"
+                     and host.game()["phase"] == "playing" and host.game()["sub"] == "play", 3, "wordchain start")
+    await wait_until(lambda: all(p.game() and p.game()["g"] == "wordchain"
+                                 and p.game()["uid"] == host.game()["uid"] and p.game()["v"] == "player"
+                                 for p in voters), 3, "wordchain on phones")
+    hg = host.game()
+    check(hg["startWord"] in FIRST_WORDS, "first word must come from the AI word bank")
+    check(len(hg["chain"]) >= 1 and hg["chain"][0]["ai"] is True and hg["chain"][0]["word"] == hg["startWord"], "AI start chain")
+    check(hg["required"] == hg["startWord"][-1] and hg["turnMs"] == 45000, "required syllable + 45s turn")
+    check(hg["deadline"] and hg["deadline"] - int(time.time() * 1000) > 38000, "45s deadline set")
+    check(len(hg["alive"]) == 3 and sorted(hg["order"]) == sorted(p.pid for p in voters), "order/alive covers all")
+    order = hg["order"]
+    cur = next(p for p in voters if p.pid == hg["turn"])
+    nxt = next(p for p in voters if p.pid == order[(order.index(cur.pid) + 1) % len(order)])
+    check(cur.game()["isTurn"] is True and nxt.game()["isTurn"] is False, "only current player has the turn")
+    req = hg["required"]
+    print(f"    AI start word: {hg['startWord']} (required '{req}')")
+    # 1) 끝 글자가 안 맞는 단어 → 거부 + 본인에게만 안내
+    bad = ("가" if req != "가" else "나") + "나다"
+    await cur.send({"t": "action", "a": "word", "text": bad})
+    fb = await wait_until(lambda: cur.game().get("fb"), 3, "wordchain wrong-start feedback")
+    check("시작" in fb["msg"], f"unexpected feedback: {fb}")
+    check(len(host.game()["chain"]) == 1 and host.game()["turn"] == cur.pid, "bad word must not advance")
+    # 2) 내 차례가 아닌 사람의 입력은 무시
+    await nxt.send({"t": "action", "a": "word", "text": req + "가나"})
+    await asyncio.sleep(0.2)
+    check(len(host.game()["chain"]) == 1 and host.game()["turn"] == cur.pid, "out-of-turn submit ignored")
+    check(nxt.game().get("fb") is None, "out-of-turn submit must not leave feedback")
+    # 3) 한글이 아닌 입력 → 거부
+    await cur.send({"t": "action", "a": "word", "text": req + "abc"})
+    fb = await wait_until(lambda: cur.game().get("fb") and "한글" in cur.game()["fb"]["msg"] and cur.game()["fb"], 3, "non-hangul feedback")
+    check(len(host.game()["chain"]) == 1, "non-hangul must not be accepted")
+    # 4) 끝 글자와 첫 글자가 같은 단어 → 통과 + 다음 사람 차례로
+    mid = "가"
+    while (req + mid + req) in (req, host.game()["startWord"]):
+        mid += "가"
+    w1 = req + mid + req          # 첫 글자 == 끝 글자 == req → 다음 사람은 중복 테스트도 가능
+    await cur.send({"t": "action", "a": "word", "text": "  " + w1 + "! "})
+    hg = await wait_until(lambda: len(host.game()["chain"]) == 2 and host.game()["chain"][-1]["word"] == w1 and host.game(), 3, "word accepted")
+    check(hg["turn"] == nxt.pid and hg["required"] == w1[-1], "turn passes to next player")
+    check(hg["chain"][-1]["pid"] == cur.pid and hg["chain"][-1]["name"] == cur.label, "chain entry records the author")
+    check(nxt.game()["isTurn"] is True and cur.game()["isTurn"] is False, "turn flags synced to phones")
+    # 5) 이미 나온 단어 → 거부
+    await nxt.send({"t": "action", "a": "word", "text": w1})
+    fb = await wait_until(lambda: nxt.game().get("fb"), 3, "duplicate feedback")
+    check("이미" in fb["msg"] and len(host.game()["chain"]) == 2 and host.game()["turn"] == nxt.pid, "duplicate rejected")
+    # 6) 차례인 사람이 연결 종료 → 탈락, 다음 사람으로 차례 넘어감
+    await nxt.ws.close()
+    hg = await wait_until(lambda: host.game()["turn"] != nxt.pid and len(host.game()["eliminated"]) == 1 and host.game(), 3, "disconnect elim")
+    third_pid = hg["turn"]
+    check(third_pid not in (cur.pid, nxt.pid) and hg["phase"] == "playing", "turn moves to remaining player")
+    check(hg["eliminated"][0]["pid"] == nxt.pid and hg["eliminated"][0]["reason"] == "left", "eliminated records reason")
+    check(len(hg["alive"]) == 2, "two players alive")
+    # 7) 마지막 상대도 연결 종료 → 최후 생존자 우승 + 결과 상태
+    await next(p for p in voters if p.pid == third_pid).ws.close()
+    hg = await wait_until(lambda: host.game()["phase"] == "result" and host.game()["winner"] and host.game(), 3, "wordchain result")
+    res = hg["result"]
+    check(res["kind"] == "players" and res["winners"] == [cur.pid] and res["losers"] == [nxt.pid], f"wordchain result: {res}")
+    check(hg["ranking"] == [cur.pid, third_pid, nxt.pid], f"ranking: {hg['ranking']}")
+    check(cur.label in res["summary"] and "우승" in res["summary"], "summary names winner")
+    await wait_until(lambda: cur.game()["phase"] == "result" and cur.game()["result"]["winners"] == [cur.pid], 3, "result on winner phone")
+    check(host.room()["wins"] == wins_before and host.room()["drinks"] == drinks_before, "practice wordchain must not change team scores")
+    # 결과 후 늦은 입력은 무시
+    await cur.send({"t": "action", "a": "word", "text": req + "가"})
+    await asyncio.sleep(0.15)
+    check(len(host.game()["chain"]) == 2, "late submit after result ignored")
+    await host.send({"t": "close_game"})
+    await wait_until(lambda: host.game() is None, 3, "wordchain closed")
+    print(f"  [ok] wordchain: AI start '{hg['startWord']}' → reject wrong/out-of-turn/dup → accept '{w1}' → leave=elim → winner {cur.label}")
 
     await host.ws.close()
     for p in voters:

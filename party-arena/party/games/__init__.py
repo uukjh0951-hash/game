@@ -11,6 +11,12 @@ from .oxquiz import OXQuiz
 from .stopwatch import Stopwatch
 from .mole import Mole
 from .liar import Liar
+from .chosung import Chosung
+from .bumper import Bumper
+from .hibiscus import Hibiscus
+from .akki import Akki
+from .spotdiff import SpotDiff
+from .wordchain import WordChain
 
 GAMES = {}
 
@@ -20,7 +26,7 @@ def register(cls):
     return cls
 
 
-for _cls in (Nunchi, OXQuiz, Stopwatch, Mole, Liar):
+for _cls in (Nunchi, OXQuiz, Stopwatch, Mole, Liar, Chosung, Bumper, Hibiscus, Akki, SpotDiff, WordChain):
     register(_cls)
 
 
